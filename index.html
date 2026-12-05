@@ -6,7 +6,8 @@
     <title>Terminal Portfolio</title>
     <link rel="stylesheet" href="/src/styles/main.css" />
     <link rel="stylesheet" href="/src/styles/terminal.css" />
-    <link rel="stylesheet" href="/src/styles/viewer.css" />
+    <link rel="stylesheet" href="/src/styles/nano.css" />
+    <link rel="stylesheet" href="/src/styles/render.css" />
   </head>
   <body>
     <!-- Terminal Shell UI -->
@@ -39,20 +40,19 @@
 
       <!-- Footer Function Bar -->
       <div id="viewer-footer" class="pico-footer">
-        <div class="pico-shortcut"><span class="pico-key">^G</span> Get Help</div>
-        <div class="pico-shortcut"><span class="pico-key">^O</span> WriteOut</div>
-        <div class="pico-shortcut"><span class="pico-key">^R</span> Read File</div>
-        <div class="pico-shortcut"><span class="pico-key">^Y</span> Prev Pg</div>
-        <div class="pico-shortcut"><span class="pico-key">^K</span> Cut Text</div>
-        <div class="pico-shortcut"><span class="pico-key">^C</span> Cur Pos</div>
-        <div class="pico-shortcut"><span class="pico-key">^X</span> Exit</div>
-        <div class="pico-shortcut"><span class="pico-key">^J</span> Justify</div>
-        <div class="pico-shortcut"><span class="pico-key">^W</span> Where is</div>
-        <div class="pico-shortcut"><span class="pico-key">^V</span> Next Pg</div>
-        <div class="pico-shortcut"><span class="pico-key">^U</span> UnCut Text</div>
-        <div class="pico-shortcut"><span class="pico-key">^T</span> To Spell</div>
+        <div class="pico-shortcut" data-pico-key="g"><span class="pico-key">^G</span> Get Help</div>
+        <div class="pico-shortcut" data-pico-key="o"><span class="pico-key">^O</span> WriteOut</div>
+        <div class="pico-shortcut" data-pico-key="r"><span class="pico-key">^R</span> Read File</div>
+        <div class="pico-shortcut" data-pico-key="y"><span class="pico-key">^Y</span> Prev Pg</div>
+        <div class="pico-shortcut" data-pico-key="k"><span class="pico-key">^K</span> Cut Text</div>
+        <div class="pico-shortcut" data-pico-key="c"><span class="pico-key">^C</span> Cur Pos</div>
+        <div class="pico-shortcut" data-pico-key="x"><span class="pico-key">^X</span> Exit</div>
+        <div class="pico-shortcut" data-pico-key="j"><span class="pico-key">^J</span> Justify</div>
+        <div class="pico-shortcut" data-pico-key="w"><span class="pico-key">^W</span> Where is</div>
+        <div class="pico-shortcut" data-pico-key="v"><span class="pico-key">^V</span> Next Pg</div>
+        <div class="pico-shortcut" data-pico-key="u"><span class="pico-key">^U</span> UnCut Text</div>
+        <div class="pico-shortcut" data-pico-key="t"><span class="pico-key">^T</span> To Spell</div>
       </div>
-    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,18 +1,6 @@
 import { buildVFSFromModules } from './core/vfsLoader';
-
-declare global {
-  interface Window {
-    find(
-      string?: string,
-      caseSensitive?: boolean,
-      backwards?: boolean,
-      wrapAround?: boolean,
-      wholeWord?: boolean,
-      searchInFrames?: boolean,
-      showDialog?: boolean
-    ): boolean;
-  }
-}
+import { COMMAND_REGISTRY, PRIMARY_COMMAND_NAMES } from './commands';
+import type { CommandContext, ViewerMode } from './commands/types';
 
 // Initialize the Virtual File System and load the welcome message
 const { vfs: VFS, welcomeMessage } = buildVFSFromModules();
@@ -24,6 +12,11 @@ let inViewerMode = false;
 const commandHistory: string[] = [];
 let historyIndex = -1;
 
+// Search State
+let searchMatches: HTMLElement[] = [];
+let currentMatchIndex = 0;
+let lastSearchQuery = '';
+
 const terminalContainer = document.getElementById('terminal-container')!;
 const terminalOutput = document.getElementById('terminal-output')!;
 const commandInput = document.getElementById('command-input') as HTMLInputElement;
@@ -34,11 +27,52 @@ const viewerFilename = document.getElementById('viewer-filename')!;
 const viewerStatus = document.getElementById('viewer-status')!;
 const viewerContentWrapper = document.getElementById('viewer-content-wrapper')!;
 
-const AVAILABLE_COMMANDS = ['ls', 'cd', 'pwd', 'show', 'clear'];
+function getFormattedPath(): string {
+  return pwd === '/' ? '~' : pwd;
+}
 
-let searchMatches: HTMLElement[] = [];
-let currentMatchIndex = 0;
-let lastSearchQuery = '';
+function updatePrompt() {
+  promptPathEl.textContent = getFormattedPath();
+}
+
+function printText(text: string) {
+  const line = document.createElement('div');
+  line.textContent = text;
+  terminalOutput.appendChild(line);
+  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+}
+
+function printHTML(htmlString: string) {
+  const line = document.createElement('div');
+  line.innerHTML = htmlString;
+  terminalOutput.appendChild(line);
+  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+}
+
+function printExecutedCommand(cmdText: string) {
+  const path = getFormattedPath();
+  const html = `<span class="prompt-user">user@raspberrypi</span><span class="prompt-colon">:</span><span class="prompt-path">${path}</span><span class="prompt-symbol">$ </span>${cmdText}`;
+  printHTML(html);
+}
+
+function resolvePath(target: string): string {
+  if (!target || target === '.' || target === './') return pwd;
+  if (target === '/' || target === '~') return '/';
+
+  const path = target.startsWith('/') ? target : pwd === '/' ? `/${target}` : `${pwd}/${target}`;
+  const parts = path.split('/').filter(Boolean);
+  const stack: string[] = [];
+
+  for (const part of parts) {
+    if (part === '..') {
+      stack.pop();
+    } else if (part !== '.') {
+      stack.push(part);
+    }
+  }
+
+  return '/' + stack.join('/');
+}
 
 function clearSearchHighlights() {
   const highlights = viewerContent.querySelectorAll('.pico-highlight');
@@ -58,7 +92,6 @@ function performSearch(query: string): boolean {
   clearSearchHighlights();
   if (!query.trim()) return false;
 
-  // Search visible text nodes only (prevents matching inside HTML tag names/attributes)
   const walker = document.createTreeWalker(viewerContent, NodeFilter.SHOW_TEXT, null);
   const textNodes: Text[] = [];
   let node: Node | null;
@@ -120,73 +153,20 @@ function jumpToMatch(index: number) {
     }
   });
 
-  const target = searchMatches[index];
-  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  searchMatches[index].scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-function getFormattedPath(): string {
-  return pwd === '/' ? '~' : pwd;
-}
-
-function updatePrompt() {
-  promptPathEl.textContent = getFormattedPath();
-}
-
-function printText(text: string) {
-  const line = document.createElement('div');
-  line.textContent = text;
-  terminalOutput.appendChild(line);
-  terminalContainer.scrollTop = terminalContainer.scrollHeight;
-}
-
-function printHTML(htmlString: string) {
-  const line = document.createElement('div');
-  line.innerHTML = htmlString;
-  terminalOutput.appendChild(line);
-  terminalContainer.scrollTop = terminalContainer.scrollHeight;
-}
-
-function printExecutedCommand(cmdText: string) {
-  const path = getFormattedPath();
-  const html = `<span class="prompt-user">user@raspberrypi</span><span class="prompt-colon">:</span><span class="prompt-path">${path}</span><span class="prompt-symbol">$ </span>${cmdText}`;
-  printHTML(html);
-}
-
-function resolvePath(target: string): string {
-  if (!target || target === '.' || target === './') return pwd;
-  if (target === '/' || target === '~') return '/';
-
-  let path = target.startsWith('/') ? target : pwd === '/' ? `/${target}` : `${pwd}/${target}`;
-
-  // Normalize path segments (handles .. and .)
-  const parts = path.split('/').filter(Boolean);
-  const stack: string[] = [];
-
-  for (const part of parts) {
-    if (part === '..') {
-      stack.pop();
-    } else if (part !== '.') {
-      stack.push(part);
-    }
-  }
-
-  return '/' + stack.join('/');
-}
-
-function openViewer(content: string, filename: string) {
+function openViewer(content: string, filename: string, mode: ViewerMode = 'nano') {
   inViewerMode = true;
-  commandInput.blur(); 
-  
-  clearSearchHighlights(); 
-  
+  commandInput.blur();
+  clearSearchHighlights();
+
+  viewerContainer.dataset.mode = mode;
   viewerContent.innerHTML = content;
   viewerFilename.textContent = `File: ${filename}`;
-  viewerStatus.textContent = ''; 
+  viewerStatus.textContent = '';
 
-  // 1. Un-hide container first so DOM dimensions are active
   viewerContainer.classList.remove('hidden');
-  
-  // 2. Reset scroll immediately and enforce on next frame repaint
   viewerContentWrapper.scrollTop = 0;
   requestAnimationFrame(() => {
     viewerContentWrapper.scrollTop = 0;
@@ -194,17 +174,148 @@ function openViewer(content: string, filename: string) {
 }
 
 function closeViewer() {
-  clearSearchHighlights(); // Clear highlights on exit
+  clearSearchHighlights();
   inViewerMode = false;
   viewerContainer.classList.add('hidden');
   commandInput.focus();
 }
 
+const viewerFooter = document.getElementById('viewer-footer')!;
+
+function openSearchPrompt() {
+  viewerStatus.innerHTML = `Search: <input type="text" id="viewer-search-input" autocomplete="off" spellcheck="false" style="background:transparent; color:#fff; border:none; outline:none; font-family:inherit; font-size:inherit; width: 60%;">`;
+
+  const searchInput = document.getElementById('viewer-search-input') as HTMLInputElement;
+
+  searchInput.addEventListener('keydown', (searchEvent) => {
+    searchEvent.stopPropagation();
+
+    if (searchEvent.key === 'Enter') {
+      const query = searchInput.value;
+
+      if (query) {
+        if (query === lastSearchQuery && searchMatches.length > 0) {
+          currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+          jumpToMatch(currentMatchIndex);
+          viewerStatus.textContent = `Search: "${query}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
+        } else {
+          const found = performSearch(query);
+          if (found) {
+            currentMatchIndex = 0;
+            jumpToMatch(0);
+            viewerStatus.textContent = `Search: "${query}" [Match 1 of ${searchMatches.length}]`;
+          } else {
+            viewerStatus.textContent = `[ Not found: "${query}" ]`;
+          }
+        }
+      } else {
+        clearSearchHighlights();
+        viewerStatus.textContent = '';
+      }
+    } else if (searchEvent.key === 'Escape') {
+      clearSearchHighlights();
+      viewerStatus.textContent = '';
+    }
+  });
+
+  searchInput.focus();
+}
+
+function handlePicoKeyAction(rawKey: string): boolean {
+  const key = rawKey.toLowerCase();
+  const activeKeys = ['x', 'g', 'y', 'v', 'c', 'w', 'f'];
+  const inactiveKeys = ['o', 'r', 'k', 'j', 'u', 't'];
+
+  if (!activeKeys.includes(key) && !inactiveKeys.includes(key)) {
+    return false;
+  }
+
+  if (key === 'x') {
+    closeViewer();
+  } else if (key === 'g') {
+    viewerStatus.textContent = 'Help: Use ^X to exit, ^W to search, ^Y/^V to scroll.';
+  } else if (key === 'y') {
+    viewerContentWrapper.scrollTop -= viewerContentWrapper.clientHeight;
+    viewerStatus.textContent = '';
+  } else if (key === 'v') {
+    viewerContentWrapper.scrollTop += viewerContentWrapper.clientHeight;
+    viewerStatus.textContent = '';
+  } else if (key === 'c') {
+    const maxScroll = Math.max(
+      1,
+      viewerContentWrapper.scrollHeight - viewerContentWrapper.clientHeight
+    );
+    const pct = Math.round((viewerContentWrapper.scrollTop / maxScroll) * 100);
+    viewerStatus.textContent = `Current Position: ${pct}% of document`;
+  } else if (key === 'w' || key === 'f') {
+    if (searchMatches.length > 0) {
+      currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+      jumpToMatch(currentMatchIndex);
+      viewerStatus.textContent = `Search: "${lastSearchQuery}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
+      return true;
+    }
+    openSearchPrompt();
+  } else if (inactiveKeys.includes(key)) {
+    viewerStatus.textContent = `[ ^${key.toUpperCase()} is disabled in read-only web mode ]`;
+  }
+
+  return true;
+}
+
+viewerFooter.addEventListener('click', (e) => {
+  if (!inViewerMode) return;
+  const shortcutEl = (e.target as HTMLElement).closest('[data-pico-key]') as HTMLElement | null;
+  if (shortcutEl?.dataset.picoKey) {
+    e.stopPropagation();
+    handlePicoKeyAction(shortcutEl.dataset.picoKey);
+  }
+});
+
+// Build shared execution context for all modular commands
+const commandContext: CommandContext = {
+  vfs: VFS,
+  getPwd: () => pwd,
+  setPwd: (newPwd: string) => {
+    pwd = newPwd;
+    updatePrompt();
+  },
+  resolvePath,
+  printText,
+  printHTML,
+  clearTerminal: () => {
+    terminalOutput.innerHTML = '';
+  },
+  openViewer,
+  runCommand: (rawCmd: string) => {
+    executeRawCommand(rawCmd);
+  },
+  commands: COMMAND_REGISTRY,
+};
+
+function executeRawCommand(rawInput: string) {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return;
+
+  commandHistory.push(trimmed);
+  historyIndex = -1;
+
+  printExecutedCommand(trimmed);
+
+  const [cmdName, ...args] = trimmed.split(/\s+/);
+  const command = COMMAND_REGISTRY[cmdName.toLowerCase()];
+
+  if (command) {
+    command.execute(args, commandContext);
+  } else {
+    printText(`command not found: ${cmdName} (type 'help' for available commands)`);
+  }
+
+  terminalContainer.scrollTop = terminalContainer.scrollHeight;
+}
+
 // Display welcome banner immediately on terminal startup
 if (welcomeMessage) {
   printText(welcomeMessage);
-} else {
-  console.warn('Welcome message file was not found or was empty.');
 }
 
 // Autocomplete Helper Logic
@@ -212,10 +323,10 @@ function handleTabAutocomplete() {
   const inputVal = commandInput.value;
   const parts = inputVal.split(' ');
 
-  // 1. Autocomplete initial command (e.g., "sh" -> "show")
+  // 1. Autocomplete initial command name
   if (parts.length === 1) {
-    const query = parts[0];
-    const matches = AVAILABLE_COMMANDS.filter((cmd) => cmd.startsWith(query));
+    const query = parts[0].toLowerCase();
+    const matches = PRIMARY_COMMAND_NAMES.filter((cmd) => cmd.startsWith(query));
 
     if (matches.length === 1) {
       commandInput.value = `${matches[0]} `;
@@ -226,7 +337,21 @@ function handleTabAutocomplete() {
     return;
   }
 
-  // 2. Autocomplete file/directory arguments for commands
+  // 2. Autocomplete command names for `man <cmd>`
+  if (parts.length === 2 && parts[0].toLowerCase() === 'man') {
+    const query = parts[1].toLowerCase();
+    const matches = PRIMARY_COMMAND_NAMES.filter((cmd) => cmd.startsWith(query));
+
+    if (matches.length === 1) {
+      commandInput.value = `man ${matches[0]} `;
+    } else if (matches.length > 1) {
+      printExecutedCommand(inputVal);
+      printText(matches.join('  '));
+    }
+    return;
+  }
+
+  // 3. Autocomplete file/directory paths
   if (parts.length >= 2) {
     const cmd = parts[0];
     const rawArg = parts[1];
@@ -261,17 +386,26 @@ function handleTabAutocomplete() {
   }
 }
 
-// Click anywhere on the terminal to focus the input prompt
-terminalContainer.addEventListener('click', () => {
-  // Only focus if not in viewer mode and the user isn't actively highlighting text
-  if (!inViewerMode && window.getSelection()?.toString() === '') {
+// Clickable terminal items (for mobile & desktop tap navigation) + focus management
+terminalContainer.addEventListener('click', (e) => {
+  if (inViewerMode) return;
+
+  const target = e.target as HTMLElement;
+  const clickable = target.closest('[data-cmd]') as HTMLElement | null;
+
+  if (clickable && clickable.dataset.cmd) {
+    e.stopPropagation();
+    executeRawCommand(clickable.dataset.cmd);
+    return;
+  }
+
+  if (window.getSelection()?.toString() === '') {
     commandInput.focus();
   }
 });
 
-// Terminal Key Listener (Handles input, enter, up/down history, tab completion)
+// Terminal Key Listener
 commandInput.addEventListener('keydown', (e) => {
-  // CRITICAL: Ignore any input if viewer mode is active
   if (inViewerMode) {
     e.preventDefault();
     return;
@@ -315,183 +449,98 @@ commandInput.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Enter') {
-    const rawInput = commandInput.value.trim();
+    const rawInput = commandInput.value;
     commandInput.value = '';
-
-    if (!rawInput) return;
-
-    // Save to history and reset index pointer
-    commandHistory.push(rawInput);
-    historyIndex = -1;
-
-    printExecutedCommand(rawInput);
-
-    const parts = rawInput.split(' ');
-    const cmd = parts[0];
-    const arg = parts[1] || '';
-
-    if (cmd === 'clear') {
-      terminalOutput.innerHTML = '';
-    } else if (cmd === 'pwd') {
-      printText(pwd);
-    } else if (cmd === 'ls') {
-      // Resolve path argument if provided, default to current pwd
-      const targetPath = arg ? resolvePath(arg) : pwd;
-      const node = VFS[targetPath];
-
-      if (node && node.type === 'dir' && node.children) {
-        const formattedItems = node.children.map((childName) => {
-          const childPath = resolvePath(`${targetPath}/${childName}`);
-          const childNode = VFS[childPath];
-          const isDir = childNode && childNode.type === 'dir';
-          const className = isDir ? 'ls-dir' : 'ls-file';
-          return `<span class="${className}">${childName}</span>`;
-        });
-
-        printHTML(`<div class="ls-output-line">${formattedItems.join('  ')}</div>`);
-
-        // Suggest using show to view files
-        const hasFiles = node.children.some((child) => {
-          const childPath = resolvePath(`${targetPath}/${child}`);
-          return VFS[childPath]?.type === 'file';
-        });
-
-        if (hasFiles) {
-          printHTML(`<span style="color: #8b949e; font-style: italic; display: block; margin-top: 4px;">Tip: Use 'show &lt;file.html&gt;' to open a webpage.</span>`);
-        }
-      } else if (node && node.type === 'file') {
-        printHTML(`<span class="ls-file">${arg}</span>`);
-      } else {
-        printText(`ls: cannot access '${arg}': No such file or directory`);
-      }
-    } else if (cmd === 'cd') {
-      if (!arg || arg === '~') {
-        pwd = '/';
-      } else {
-        const targetPath = resolvePath(arg);
-        const node = VFS[targetPath];
-        if (node && node.type === 'dir') {
-          pwd = targetPath;
-        } else {
-          printText(`cd: no such directory: ${arg}`);
-        }
-      }
-      updatePrompt();
-    } else if (cmd === 'show') {
-      let targetPath = arg ? resolvePath(arg) : pwd;
-
-      // Automatic fallback: try appending .html if exact match fails
-      if (!VFS[targetPath] && !targetPath.endsWith('.html')) {
-        if (VFS[`${targetPath}.html`]) {
-          targetPath = `${targetPath}.html`;
-        }
-      }
-
-      const node = VFS[targetPath];
-
-      if (node && node.type === 'file' && node.content) {
-        openViewer(node.content, targetPath);
-      } else {
-        printText(`show: cannot view path '${arg || pwd}'`);
-      }
-    } else {
-      printText(`command not found: ${cmd}`);
-    }
-
-    terminalContainer.scrollTop = terminalContainer.scrollHeight;
+    executeRawCommand(rawInput);
   }
 });
 
 // Window Key Listener for Viewer Commands
-window.addEventListener('keydown', (e) => {
-  if (!inViewerMode) return;
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (!inViewerMode) return;
 
-  if (e.ctrlKey) {
-    const key = e.key.toLowerCase();
-    
-    const activeKeys = ['x', 'g', 'y', 'v', 'c', 'w', 'f'];
-    const inactiveKeys = ['o', 'r', 'k', 'j', 'u', 't'];
+    if (e.ctrlKey) {
+      const key = e.key.toLowerCase();
+      const activeKeys = ['x', 'g', 'y', 'v', 'c', 'w', 'f'];
+      const inactiveKeys = ['o', 'r', 'k', 'j', 'u', 't'];
 
-    if (activeKeys.includes(key) || inactiveKeys.includes(key)) {
-      e.preventDefault(); 
-      e.stopPropagation();
+      if (activeKeys.includes(key) || inactiveKeys.includes(key)) {
+        e.preventDefault();
+        e.stopPropagation();
 
-      if (key === 'x') {
-        closeViewer();
-      } 
-      else if (key === 'g') {
-        viewerStatus.textContent = 'Help: Use ^X to exit, ^W/^F to search, ^Y/^V to scroll.';
-      } 
-      else if (key === 'y') {
-        viewerContentWrapper.scrollTop -= viewerContentWrapper.clientHeight;
-        viewerStatus.textContent = '';
-      } 
-      else if (key === 'v') {
-        viewerContentWrapper.scrollTop += viewerContentWrapper.clientHeight;
-        viewerStatus.textContent = '';
-      } 
-      else if (key === 'c') {
-        const maxScroll = Math.max(1, viewerContentWrapper.scrollHeight - viewerContentWrapper.clientHeight);
-        const pct = Math.round((viewerContentWrapper.scrollTop / maxScroll) * 100);
-        viewerStatus.textContent = `Current Position: ${pct}% of document`;
-      }
-      else if (key === 'w' || key === 'f') {
-        // If already searching and pressing Ctrl+W again, jump to next match
-        if (searchMatches.length > 0) {
-          currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
-          jumpToMatch(currentMatchIndex);
-          viewerStatus.textContent = `Search: "${lastSearchQuery}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
-          return;
-        }
+        if (key === 'x') {
+          closeViewer();
+        } else if (key === 'g') {
+          viewerStatus.textContent = 'Help: Use ^X to exit, ^W to search, ^Y/^V to scroll.';
+        } else if (key === 'y') {
+          viewerContentWrapper.scrollTop -= viewerContentWrapper.clientHeight;
+          viewerStatus.textContent = '';
+        } else if (key === 'v') {
+          viewerContentWrapper.scrollTop += viewerContentWrapper.clientHeight;
+          viewerStatus.textContent = '';
+        } else if (key === 'c') {
+          const maxScroll = Math.max(
+            1,
+            viewerContentWrapper.scrollHeight - viewerContentWrapper.clientHeight
+          );
+          const pct = Math.round((viewerContentWrapper.scrollTop / maxScroll) * 100);
+          viewerStatus.textContent = `Current Position: ${pct}% of document`;
+        } else if (key === 'w' || key === 'f') {
+          if (searchMatches.length > 0) {
+            currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+            jumpToMatch(currentMatchIndex);
+            viewerStatus.textContent = `Search: "${lastSearchQuery}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
+            return;
+          }
 
-        viewerStatus.innerHTML = `Search: <input type="text" id="viewer-search-input" autocomplete="off" spellcheck="false" style="background:transparent; color:#fff; border:none; outline:none; font-family:inherit; font-size:inherit; width: 60%;">`;
-        
-        const searchInput = document.getElementById('viewer-search-input') as HTMLInputElement;
+          viewerStatus.innerHTML = `Search: <input type="text" id="viewer-search-input" autocomplete="off" spellcheck="false" style="background:transparent; color:#fff; border:none; outline:none; font-family:inherit; font-size:inherit; width: 60%;">`;
 
-        searchInput.addEventListener('keydown', (searchEvent) => {
-          searchEvent.stopPropagation();
+          const searchInput = document.getElementById('viewer-search-input') as HTMLInputElement;
 
-          if (searchEvent.key === 'Enter') {
-            const query = searchInput.value;
+          searchInput.addEventListener('keydown', (searchEvent) => {
+            searchEvent.stopPropagation();
 
-            if (query) {
-              if (query === lastSearchQuery && searchMatches.length > 0) {
-                // Cycle through matches on repeated Enter
-                currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
-                jumpToMatch(currentMatchIndex);
-                viewerStatus.textContent = `Search: "${query}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
-              } else {
-                // Perform new search
-                const found = performSearch(query);
-                if (found) {
-                  currentMatchIndex = 0;
-                  jumpToMatch(0);
-                  viewerStatus.textContent = `Search: "${query}" [Match 1 of ${searchMatches.length}]`;
+            if (searchEvent.key === 'Enter') {
+              const query = searchInput.value;
+
+              if (query) {
+                if (query === lastSearchQuery && searchMatches.length > 0) {
+                  currentMatchIndex = (currentMatchIndex + 1) % searchMatches.length;
+                  jumpToMatch(currentMatchIndex);
+                  viewerStatus.textContent = `Search: "${query}" [Match ${currentMatchIndex + 1} of ${searchMatches.length}]`;
                 } else {
-                  viewerStatus.textContent = `[ Not found: "${query}" ]`;
+                  const found = performSearch(query);
+                  if (found) {
+                    currentMatchIndex = 0;
+                    jumpToMatch(0);
+                    viewerStatus.textContent = `Search: "${query}" [Match 1 of ${searchMatches.length}]`;
+                  } else {
+                    viewerStatus.textContent = `[ Not found: "${query}" ]`;
+                  }
                 }
+              } else {
+                clearSearchHighlights();
+                viewerStatus.textContent = '';
               }
-            } else {
+            } else if (searchEvent.key === 'Escape') {
               clearSearchHighlights();
               viewerStatus.textContent = '';
             }
-          } else if (searchEvent.key === 'Escape') {
-            clearSearchHighlights();
-            viewerStatus.textContent = '';
-          }
-        });
+          });
 
-        searchInput.focus();
+          searchInput.focus();
+        } else if (inactiveKeys.includes(key)) {
+          viewerStatus.textContent = `[ ^${key.toUpperCase()} is disabled in read-only web mode ]`;
+        }
+        return;
       }
-      else if (inactiveKeys.includes(key)) {
-        viewerStatus.textContent = `[ ^${key.toUpperCase()} is disabled in read-only web mode ]`;
-      }
-      return;
     }
-  }
 
-  // Fallback :q to quit
-  if (e.key === 'q') {
-    closeViewer();
-  }
-}, true);
+    if (e.key === 'Escape' || e.key === 'q') {
+      closeViewer();
+    }
+  },
+  true
+);
