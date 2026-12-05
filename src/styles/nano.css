@@ -114,6 +114,10 @@
   color: #ffffff;
 }
 
+#viewer-container[data-mode="nano"] .render-footer {
+  display: none;
+}
+
 #viewer-container[data-mode="nano"] .pico-footer {
   display: grid;
   grid-template-columns: repeat(6, 1fr);

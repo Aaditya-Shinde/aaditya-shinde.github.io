@@ -27,6 +27,33 @@ const viewerFilename = document.getElementById('viewer-filename')!;
 const viewerStatus = document.getElementById('viewer-status')!;
 const viewerContentWrapper = document.getElementById('viewer-content-wrapper')!;
 
+function dirToHashPath(dirPath: string): string {
+  const normalized = normalizeVfsDir(dirPath);
+  return normalized === '/' ? '#/~' : `#${normalized}`;
+}
+
+function fileToHashPath(filePath: string, mode: ViewerMode): string {
+  const normalizedFile = filePath.startsWith('/') ? filePath : `/${filePath}`;
+  const lastSlash = normalizedFile.lastIndexOf('/');
+  const parentDir = lastSlash > 0 ? normalizedFile.slice(0, lastSlash) : '/';
+  const fileName = normalizedFile.slice(lastSlash + 1);
+
+  return parentDir === '/'
+    ? `#/${mode}/${fileName}`
+    : `#${parentDir}/${mode}/${fileName}`;
+}
+
+let isApplyingHashRoute = false;
+
+function setUrlHash(nextHash: string, mode: 'push' | 'replace' = 'push') {
+  if (window.location.hash === nextHash) return;
+  if (mode === 'push') {
+    history.pushState(null, '', nextHash);
+  } else {
+    history.replaceState(null, '', nextHash);
+  }
+}
+
 function getFormattedPath(): string {
   return pwd === '/' ? '~' : pwd;
 }
@@ -72,6 +99,134 @@ function resolvePath(target: string): string {
   }
 
   return '/' + stack.join('/');
+}
+
+// Track the directory to land in when exiting a file opened via hash
+let viewerExitDir: string | null = null;
+
+interface ParsedHashRoute {
+  kind: 'file' | 'dir';
+  dirPath: string;
+  filePath?: string;
+  mode?: ViewerMode;
+}
+
+function normalizeVfsDir(dir: string): string {
+  if (!dir || dir === '/' || dir === '~') return '/';
+  const parts = dir.split('/').filter(Boolean);
+  const stack: string[] = [];
+  for (const part of parts) {
+    if (part === '..') stack.pop();
+    else if (part !== '.') stack.push(part);
+  }
+  return '/' + stack.join('/');
+}
+
+function parseHashRoute(rawHash: string): ParsedHashRoute | null {
+  // Strip leading '#' and optional leading '/'
+  const cleaned = rawHash.replace(/^#\/?/, '').trim();
+  if (!cleaned || cleaned === '~') {
+    return { kind: 'dir', dirPath: '/' };
+  }
+
+  const withoutTildePrefix = cleaned.startsWith('~/') ? cleaned.slice(2) : cleaned;
+  const segments = withoutTildePrefix.split('/').filter(Boolean);
+  if (segments.length === 0) {
+    return { kind: 'dir', dirPath: '/' };
+  }
+
+  // Look for a viewer mode segment ('nano' or 'render') followed by a filename
+  const modeIndex = segments.findIndex(
+    (seg, idx) => (seg === 'nano' || seg === 'render') && idx < segments.length - 1
+  );
+
+  if (modeIndex !== -1) {
+    const mode = segments[modeIndex] as ViewerMode;
+    const dirSegments = segments.slice(0, modeIndex);
+    const fileSegments = segments.slice(modeIndex + 1);
+
+    const dirPath = dirSegments.length > 0 ? '/' + dirSegments.join('/') : '/';
+    let filePath =
+      dirSegments.length > 0
+        ? '/' + [...dirSegments, ...fileSegments].join('/')
+        : '/' + fileSegments.join('/');
+
+    if (!VFS[filePath] && !filePath.endsWith('.html') && VFS[`${filePath}.html`]) {
+      filePath = `${filePath}.html`;
+    }
+
+    return {
+      kind: 'file',
+      dirPath: normalizeVfsDir(dirPath),
+      filePath,
+      mode,
+    };
+  }
+
+  // Otherwise treat the hash as a directory or direct file path
+  let candidatePath = '/' + segments.join('/');
+  if (!VFS[candidatePath] && !candidatePath.endsWith('.html') && VFS[`${candidatePath}.html`]) {
+    candidatePath = `${candidatePath}.html`;
+  }
+
+  const node = VFS[candidatePath];
+  if (node?.type === 'file') {
+    const lastSlash = candidatePath.lastIndexOf('/');
+    const dirPath = lastSlash > 0 ? candidatePath.slice(0, lastSlash) : '/';
+    return {
+      kind: 'file',
+      dirPath: normalizeVfsDir(dirPath),
+      filePath: candidatePath,
+      mode: 'nano',
+    };
+  }
+
+  return {
+    kind: 'dir',
+    dirPath: normalizeVfsDir(candidatePath),
+  };
+}
+
+function applyHashRoute(rawHash: string) {
+  isApplyingHashRoute = true;
+  try {
+    const route = parseHashRoute(rawHash);
+    if (!route) return;
+
+    if (route.kind === 'file' && route.filePath && route.mode) {
+      const node = VFS[route.filePath];
+      if (node && node.type === 'file' && node.content !== undefined) {
+        pwd = route.dirPath;
+        updatePrompt();
+        viewerExitDir = route.dirPath;
+        openViewer(node.content, route.filePath, route.mode, false);
+        return;
+      }
+      printText(`hash route: cannot open '${route.filePath}': No such file`);
+      pwd = route.dirPath;
+      updatePrompt();
+      return;
+    }
+
+    if (route.kind === 'dir') {
+      if (inViewerMode) {
+        clearSearchHighlights();
+        inViewerMode = false;
+        viewerContainer.classList.add('hidden');
+        viewerExitDir = null;
+      }
+
+      const dirNode = VFS[route.dirPath];
+      if (dirNode && dirNode.type === 'dir') {
+        pwd = route.dirPath;
+        updatePrompt();
+      } else {
+        printText(`hash route: no such directory: ${route.dirPath}`);
+      }
+    }
+  } finally {
+    isApplyingHashRoute = false;
+  }
 }
 
 function clearSearchHighlights() {
@@ -156,7 +311,12 @@ function jumpToMatch(index: number) {
   searchMatches[index].scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-function openViewer(content: string, filename: string, mode: ViewerMode = 'nano') {
+function openViewer(
+  content: string,
+  filename: string,
+  mode: ViewerMode = 'nano',
+  pushHistory = true
+) {
   inViewerMode = true;
   commandInput.blur();
   clearSearchHighlights();
@@ -165,6 +325,10 @@ function openViewer(content: string, filename: string, mode: ViewerMode = 'nano'
   viewerContent.innerHTML = content;
   viewerFilename.textContent = `File: ${filename}`;
   viewerStatus.textContent = '';
+
+  if (pushHistory) {
+    setUrlHash(fileToHashPath(filename, mode), 'push');
+  }
 
   viewerContainer.classList.remove('hidden');
   viewerContentWrapper.scrollTop = 0;
@@ -177,8 +341,23 @@ function closeViewer() {
   clearSearchHighlights();
   inViewerMode = false;
   viewerContainer.classList.add('hidden');
+
+  if (viewerExitDir !== null) {
+    pwd = viewerExitDir;
+    updatePrompt();
+    viewerExitDir = null;
+  }
+
+  setUrlHash(dirToHashPath(pwd));
   commandInput.focus();
 }
+
+const viewerRenderFooter = document.getElementById('viewer-render-footer')!;
+viewerRenderFooter.addEventListener('click', () => {
+  if (inViewerMode) {
+    closeViewer();
+  }
+});
 
 const viewerFooter = document.getElementById('viewer-footer')!;
 
@@ -278,6 +457,9 @@ const commandContext: CommandContext = {
   setPwd: (newPwd: string) => {
     pwd = newPwd;
     updatePrompt();
+    if (!isApplyingHashRoute) {
+      setUrlHash(dirToHashPath(pwd), 'push');
+    }
   },
   resolvePath,
   printText,
@@ -317,6 +499,22 @@ function executeRawCommand(rawInput: string) {
 if (welcomeMessage) {
   printText(welcomeMessage);
 }
+
+// Handle initial URL hash if present, or initialize to #/~
+if (window.location.hash) {
+  applyHashRoute(window.location.hash);
+} else {
+  setUrlHash('#/~', 'replace');
+}
+
+const onRouteChange = () => {
+  if (!isApplyingHashRoute) {
+    applyHashRoute(window.location.hash);
+  }
+};
+
+window.addEventListener('hashchange', onRouteChange);
+window.addEventListener('popstate', onRouteChange);
 
 // Autocomplete Helper Logic
 function handleTabAutocomplete() {

@@ -18,8 +18,32 @@
 #viewer-container[data-mode="render"] #viewer-content-wrapper {
   flex: 1;
   overflow-y: auto;
-  padding: 24px 20px;
+  padding: 24px 20px 64px;
   background-color: #0f1419;
+}
+
+#viewer-container[data-mode="render"] .render-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 16px;
+  background-color: #161b22;
+  color: #8b949e;
+  border-top: 1px solid #30363d;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+  z-index: 1001;
+}
+
+#viewer-container[data-mode="render"] .render-footer:hover {
+  color: #e6edf3;
 }
 
 #viewer-container[data-mode="render"] #viewer-content {
