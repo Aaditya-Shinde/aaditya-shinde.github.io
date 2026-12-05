@@ -1,76 +1,176 @@
+/* ========================================= */
+/*      RASPBERRY PI TERMINAL LANDER STYLES    */
+/* ========================================= */
+
+.hidden {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  background-color: #0d1117;
+  color: #e6edf3;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
 #terminal-container {
+  width: 100%;
+  height: 100dvh;
+  box-sizing: border-box;
   padding: 16px;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background-color: #0d1117;
+  color: #e6edf3;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 #terminal-output {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 8px;
 }
 
-#input-line {
+#terminal-output > div {
+  margin-bottom: 4px;
+}
+
+/* Prompt Line */
+.prompt-line {
   display: flex;
   align-items: center;
-  margin-top: 4px;
-}
-
-#prompt {
-  display: inline-flex;
-  margin-right: 8px;
-  font-weight: bold;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 28px;
 }
 
 .prompt-user {
-  color: var(--user-host-color);
+  color: #3fb950;
+  font-weight: bold;
 }
 
 .prompt-colon {
-  color: var(--colon-color);
+  color: #e6edf3;
 }
 
 .prompt-path {
-  color: var(--path-color);
+  color: #58a6ff;
+  font-weight: bold;
 }
 
 .prompt-symbol {
-  color: var(--symbol-color);
+  color: #e6edf3;
+  margin-right: 4px;
 }
 
 #command-input {
+  flex: 1;
+  min-width: 120px;
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text-color);
-  font-family: var(--font-family);
+  color: #e6edf3;
+  font-family: 'Courier New', Courier, monospace;
   font-size: 1rem;
-  flex-grow: 1;
+  line-height: 1.5;
+  padding: 0;
+  margin: 0;
+  caret-color: #3fb950;
 }
 
-/* File / Folder Coloring for `ls` output */
+/* Directory & File Listing Colors */
+.ls-output-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
 .ls-dir {
-  color: var(--dir-color);
+  color: #58a6ff;
   font-weight: bold;
 }
 
 .ls-file {
-  color: var(--file-color);
+  color: #3fb950;
 }
 
-.ls-output-line {
-  display: flex;
-  gap: 16px;
+.tree-output {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  line-height: 1.45;
 }
 
+/* Clickable & Tappable Elements (Mobile + Desktop) */
 .clickable-item {
   cursor: pointer;
+  display: inline-block;
+  padding: 1px 3px;
+  border-radius: 2px;
+  user-select: none;
 }
 
 .clickable-item:hover {
   text-decoration: underline;
+  background-color: rgba(88, 166, 255, 0.12);
+}
+
+.clickable-item:active {
+  background-color: rgba(88, 166, 255, 0.24);
+}
+
+/* Portrait Phones */
+@media (max-width: 768px) {
+  #terminal-container {
+    padding: 12px 10px calc(16px + env(safe-area-inset-bottom));
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  #command-input {
+    font-size: 0.9rem;
+    min-width: 90px;
+  }
+
+  .ls-output-line {
+    gap: 10px 16px;
+  }
+
+  .clickable-item {
+    padding: 4px 6px;
+    min-height: 28px;
+    line-height: 20px;
+  }
+
+  .tree-output {
+    font-size: 0.82rem;
+  }
+}
+
+/* Landscape Phones (short height) */
+@media (max-height: 500px) and (orientation: landscape) {
+  #terminal-container {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  #command-input {
+    font-size: 0.85rem;
+  }
+
+  #terminal-output > div {
+    margin-bottom: 2px;
+  }
 }

@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   background-color: #000000;
   color: #cccccc;
   display: flex;
@@ -27,7 +27,10 @@
 
 #viewer-container[data-mode="nano"] #viewer-content-wrapper {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   padding: 12px;
   background-color: #000000;
 }
@@ -38,6 +41,7 @@
   line-height: 1.6;
   max-width: 900px;
   padding: 8px 4px;
+  overflow-wrap: anywhere;
 }
 
 #viewer-container[data-mode="nano"] #viewer-content h1,
@@ -80,13 +84,18 @@
   background-color: #333333;
   padding: 2px 6px;
   border-radius: 3px;
+  font-family: 'Courier New', Courier, monospace;
 }
 
 #viewer-container[data-mode="nano"] #viewer-content pre {
   background-color: #1a1a1a;
   padding: 12px;
   border: 1px solid #444444;
+  max-width: 100%;
   overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: 'Courier New', Courier, monospace;
 }
 
 /* Images in Nano mode: green-shifted by default, .img-color stays full-color */
@@ -114,10 +123,6 @@
   color: #ffffff;
 }
 
-#viewer-container[data-mode="nano"] .render-footer {
-  display: none;
-}
-
 #viewer-container[data-mode="nano"] .pico-footer {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -125,12 +130,6 @@
   padding: 8px 12px;
   background-color: #000000;
   font-size: 0.9em;
-}
-
-@media (max-width: 768px) {
-  #viewer-container[data-mode="nano"] .pico-footer {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 
 #viewer-container[data-mode="nano"] .pico-shortcut {
@@ -159,6 +158,11 @@
   font-weight: bold;
 }
 
+/* Hide render-only footer in nano mode */
+#viewer-container[data-mode="nano"] .render-footer {
+  display: none;
+}
+
 /* Search Highlights */
 #viewer-container[data-mode="nano"] mark.pico-highlight {
   background-color: #0055ff;
@@ -170,4 +174,53 @@
   background-color: #ffffff;
   color: #000000;
   font-weight: bold;
+}
+
+/* Portrait phones: 3-column shortcut grid with comfortable tap height */
+@media (max-width: 768px) {
+  #viewer-container[data-mode="nano"] .pico-header {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+
+  #viewer-container[data-mode="nano"] #viewer-content {
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  #viewer-container[data-mode="nano"] .pico-footer {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    font-size: 0.82rem;
+  }
+
+  #viewer-container[data-mode="nano"] .pico-shortcut {
+    min-height: 36px;
+    padding: 4px 6px;
+  }
+}
+
+/* Landscape phones: short vertical height, so keep header/footer compact */
+@media (max-height: 500px) and (orientation: landscape) {
+  #viewer-container[data-mode="nano"] .pico-header {
+    padding: 3px 10px;
+    font-size: 0.8rem;
+  }
+
+  #viewer-container[data-mode="nano"] #viewer-content-wrapper {
+    padding: 8px 12px;
+  }
+
+  #viewer-container[data-mode="nano"] .pico-footer {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px 6px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+  }
+
+  #viewer-container[data-mode="nano"] .pico-shortcut {
+    min-height: 28px;
+    padding: 2px 4px;
+  }
 }

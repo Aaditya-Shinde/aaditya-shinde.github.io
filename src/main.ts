@@ -27,6 +27,18 @@ const viewerFilename = document.getElementById('viewer-filename')!;
 const viewerStatus = document.getElementById('viewer-status')!;
 const viewerContentWrapper = document.getElementById('viewer-content-wrapper')!;
 
+function syncInputCapability() {
+  const isTouch =
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.matchMedia('(hover: none)').matches ||
+    navigator.maxTouchPoints > 0;
+
+  document.documentElement.dataset.input = isTouch ? 'touch' : 'pointer';
+}
+
+syncInputCapability();
+window.matchMedia('(pointer: coarse)').addEventListener('change', syncInputCapability);
+
 function dirToHashPath(dirPath: string): string {
   const normalized = normalizeVfsDir(dirPath);
   return normalized === '/' ? '#/~' : `#${normalized}`;
