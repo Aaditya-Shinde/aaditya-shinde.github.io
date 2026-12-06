@@ -1,0 +1,43 @@
+<style>
+  .page-youtube .yt-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: flex-start;
+  }
+
+  .page-youtube .yt-embed {
+    flex: 1 1 340px;
+    min-width: 260px;
+    aspect-ratio: 16 / 9;
+    max-width: 560px;
+    border: 0;
+  }
+
+  .page-youtube .yt-copy {
+    flex: 1 1 320px;
+    margin: 0;
+  }
+</style>
+
+<article class="page-youtube" id="youtube">
+  <h1>
+    <a href="https://www.youtube.com/@AadityaSCodes" target="_blank" rel="noopener noreferrer">YouTube Channel</a>
+  </h1>
+  <div class="yt-layout">
+    <iframe
+      id="youtubeEmbed"
+      class="yt-embed"
+      src="https://www.youtube.com/embed/LbN4gcQZiUk?si=Xs5X726jT-LamFPN"
+      title="YouTube video player"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allowfullscreen
+    ></iframe>
+    <p id="channelDescription" class="yt-copy">
+      Welcome to my
+      <strong><a href="https://www.youtube.com/@AadityaSCodes" target="_blank" rel="noopener noreferrer">YouTube Channel</a></strong>!
+      Here, I share videos showcasing my journey through robotics and programming. Right now, I mainly make videos on Raspberry Pi and Arduino for robotics, as well as Python (maybe some Java in the future) for programming. My goal is to provide the start of a project for you. I’ll make small prototypes that you can then develop into projects. You’ll find detailed project walkthroughs, code explanations, and demonstrations that make it easy to follow along. One of my recent videos is the clapper project, where I demonstrate how to build a sound-activated led using the KY-037 sound detection module. I’ve provided detailed steps for the wiring and walked you through the code so you understand what is happening. The concept can easily be scaled to room lights. Whether you’re a beginner curious about robotics or an experienced maker looking for fresh ideas, my videos aim to make complex concepts approachable and fun.
+    </p>
+  </div>
+</article>

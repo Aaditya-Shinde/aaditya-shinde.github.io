@@ -1,6 +1,6 @@
 import { buildVFSFromModules } from './core/vfsLoader';
 import { COMMAND_REGISTRY, PRIMARY_COMMAND_NAMES } from './commands';
-import type { CommandContext, ViewerMode } from './commands/types';
+import type { CommandContext, OpenViewerOptions, ViewerMode } from './commands/types';
 
 // Initialize the Virtual File System and load the welcome message
 const { vfs: VFS, welcomeMessage } = buildVFSFromModules();
@@ -211,7 +211,10 @@ function applyHashRoute(rawHash: string) {
         pwd = route.dirPath;
         updatePrompt();
         viewerExitDir = route.dirPath;
-        openViewer(node.content, route.filePath, route.mode, false);
+        openViewer(node.content, route.filePath, {
+          mode: route.mode,
+          pushHistory: false,
+        });
         return;
       }
       printText(`hash route: cannot open '${route.filePath}': No such file`);
@@ -326,14 +329,17 @@ function jumpToMatch(index: number) {
 function openViewer(
   content: string,
   filename: string,
-  mode: ViewerMode = 'nano',
-  pushHistory = true
+  options: OpenViewerOptions = { mode: 'nano' }
 ) {
+  const { mode, imageMode = mode === 'nano' ? 'retro' : 'standard', pushHistory = true } =
+    options;
+
   inViewerMode = true;
   commandInput.blur();
   clearSearchHighlights();
 
   viewerContainer.dataset.mode = mode;
+  viewerContainer.dataset.imageMode = imageMode;
   viewerContent.innerHTML = content;
   viewerFilename.textContent = `File: ${filename}`;
   viewerStatus.textContent = '';

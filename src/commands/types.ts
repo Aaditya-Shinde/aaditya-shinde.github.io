@@ -1,6 +1,13 @@
 import type { VFSTree } from '../core/vfsLoader';
 
 export type ViewerMode = 'nano' | 'render';
+export type ImageMode = 'standard' | 'retro';
+
+export interface OpenViewerOptions {
+  mode: ViewerMode;
+  imageMode?: ImageMode;
+  pushHistory?: boolean;
+}
 
 export interface CommandManual {
   synopsis: string;
@@ -16,7 +23,7 @@ export interface CommandContext {
   printText: (text: string) => void;
   printHTML: (html: string) => void;
   clearTerminal: () => void;
-  openViewer: (content: string, filename: string, mode: ViewerMode) => void;
+  openViewer: (content: string, filename: string, options: OpenViewerOptions) => void;
   runCommand: (rawCmd: string) => void; // Used by clickable elements
   commands: Record<string, TerminalCommand>;
 }

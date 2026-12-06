@@ -1,24 +1,67 @@
-<div id="github">
-    <h1><a href="https://github.com/Aaditya-Shinde" style="color:white;" target="_blank">Github Profile</a></h1>
-    <p id="githubDescription">
-        I've always loved to create. I started out building mechanical contraptions out of household items: a coin-box made of cardboard, a rubber band launcher from some scrap wood, or maybe a rocket powered by vinegar and baking soda. When I was about seven years old, I discovered programming. It was the natural progression from mechanics. To me, coming up with a solution was more fun than actually implementing it. Because of this, many of the projects I thought of making from cardboard never became a reality. With code, I could quickly create a prototype to test my theories. Programming required me to break down problems and logically work out each step. If I tried to rush to the solution, it would only lead to hours of debugging. Instead, if I spent time first thinking about a solution, I would complete the problem much faster. For example, I once created a program to solve Wordle puzzles. I tried to rush into coding, but got stuck. I went back to the drawing board and worked out how the program should work. After that, coding it was easy, maybe 2 or 3 hours. The result was code that could solve a puzzle with an average of 3.66 guesses much faster than I could. I believe that coding isn’t very difficult. The real challenge is developing the intuition to solve problems. It was very satisfying to see a project come together after hours of planning, coding, and debugging. This website you are looking at took days to complete, but it was so rewarding when it was over. 
-        I recently started USACO, a programming contest for high schoolers(I'm currently in middle school). 
-        I passed the Bronze contest this February.
-    </p>
-</div>
-  
-<div id="baking-py">
-    <h1><a href="https://baking-py.github.io" style="color:white;" target="_blank">Baking Py</a></h1>
-    <p>
-      When I was learning these topics, all the classes taught the same things, but none of them were taught in a way that stuck to me. 
-      They all just listed out the concepts and hoped that kids memorized them. 
-      I believe for kids to truly understand something, they need to be taught the intuition behind the concept. 
-      If other classes didn’t provide these services, I had to start my own class. We created Baking Py, a nonprofit organization. 
-      We aim to structure our classes in a way each topic simply merges into the next. 
-      That way, it is much more likely that students will be able to remember the topics and get an intuition for how it works. 
-      Even within the same topics, our exercises flow easily from one to another eventually reaching a realization of a new topic. 
-      Many times, students don't even notice that they've learned something new because it seems so intuitive. 
-      This is what we try to teach, not memorization of topics, but the intuition behind them. 
-      Check out our website <a href="https://baking-py.github.io" style="color:white;" target="_blank">here</a>.
-    </p>
-</div>
+<style>
+  .page-about .about-hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .page-about .about-text {
+    flex: 1 1 360px;
+  }
+
+  .page-about .about-profile-img {
+    width: 220px;
+    height: 220px;
+    object-fit: cover;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 600px) {
+    .page-about .about-profile-img {
+      width: 150px;
+      height: 150px;
+      margin: 0 auto;
+    }
+  }
+</style>
+
+<article class="page-about">
+  <h1>About Me</h1>
+  <div class="about-hero">
+    <div class="about-text">
+      <ul>
+        <li>
+          I am a proud member of Team 6238, the Popcorn Penguins, competing in the world-renowned
+          <a href="https://www.firstinspires.org/robotics/frc" target="_blank" rel="noopener noreferrer">FIRST Robotics Competition</a>.
+          <ul>
+            <li>
+              In the 2025 season, Reefscape, we advanced to the International Championship in Houston, Texas, representing our region on a global stage.
+            </li>
+          </ul>
+        </li>
+        <li>
+          I secured 2nd Place in the
+          <a href="https://devpost.com/software/is-running-or-walking-better-for-loosing-weight?_gl=1*h57opk*_gcl_au*NDE5OTc5NDc3LjE3NDc4MDA4MTI.*_ga*MTA2MzczNzk5My4xNzQ3ODAwODEy*_ga_0YHJK3Y10M*czE3NDc4MDA4MTEkbzEkZzEkdDE3NDc4MDA4NTQkajAkbDAkaDA." target="_blank" rel="noopener noreferrer">Research HACKS Hackathon</a>
+          with a <em><strong>Machine Learning</strong></em> project.
+        </li>
+        <li>I am currently in high school in California, USA.</li>
+        <li>
+          I successfully cleared the USACO Bronze Exam (USA Computing Olympiad) in February 2025, a high school-level coding competition.
+        </li>
+        <li>
+          I also conduct structured programming classes for beginners, helping students build a strong foundation in Python and problem-solving. You can find more details in <em>programming.html</em>.
+          <ul>
+            <li>
+              Check out my work on GitHub:
+              <a href="https://github.com/Aaditya-Shinde" target="_blank" rel="noopener noreferrer">https://github.com/Aaditya-Shinde</a>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <img src="./assets/profile-picture.png" alt="Aaditya Shinde portrait" class="about-profile-img" />
+  </div>
+</article>
